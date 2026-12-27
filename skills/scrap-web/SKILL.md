@@ -26,7 +26,7 @@ Always ask the first two unless the user answered them. With a depth, the sitema
 
 ## Run it
 
-`KIT` is the `scripts` folder beside this file. Needs only Python 3.9+ and Podman or Docker, on Linux, macOS or Windows. On Windows the command is `python`, not `python3`. The browser is in the container image: do not install Playwright.
+`KIT` is the `scripts` folder beside this file. Needs only Python 3.10+ and Podman or Docker, on Linux, macOS or Windows. On Windows the command is `python`, not `python3`. The browser is in the container image: do not install Playwright.
 
 ```bash
 python3 KIT/scrap.py all https://example.com /path/to/out

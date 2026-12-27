@@ -141,7 +141,7 @@ def write_readme(out):
     good = [u for u, m in pages.items() if 0 < m.get("status", 0) < 400]
     dead = [u for u, m in pages.items() if m.get("status", 0) >= 400 and u not in read("failed.json").get("pages", {})]
     lines = [f"# Salinan offline {urlsplit(index['origin']).netloc}", "", f"Sumber: {index['origin']}  ", f"Diperbarui: {time.strftime('%Y-%m-%d %H:%M')}", "",
-             "## Cara menjalankan", "", "Butuh Python 3.9 atau lebih baru. Tidak perlu internet, Podman, atau Docker.", "",
+             "## Cara menjalankan", "", "Butuh Python 3.10 atau lebih baru. Tidak perlu internet, Podman, atau Docker.", "",
              "```bash", "cd " + quote(out), f"{PYTHON} serve.py", "```", "",
              "Buka <http://localhost:8099>. Hentikan dengan `Ctrl+C`. Kalau port 8099 terpakai: `" + PYTHON + " serve.py 8100`.", "",
              "Jangan buka file HTML langsung (`file://`): browser memblokir JavaScript dan datanya. Jendela private/incognito juga bisa gagal.", "",

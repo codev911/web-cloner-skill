@@ -21,7 +21,7 @@ Update it later with `npx skills update scrap-web`. An update can replace adapte
 
 ### You need
 
-- Python 3.9 or newer. No packages.
+- Python 3.10 or newer. No packages.
 - [Podman](https://podman.io) or [Docker](https://www.docker.com), running.
 - About 6 GB of disk for the [Crawl4AI](https://github.com/unclecode/crawl4ai) image, downloaded on first use. The browser is inside it.
 - Git, only to clone the source repositories that a site points to.
