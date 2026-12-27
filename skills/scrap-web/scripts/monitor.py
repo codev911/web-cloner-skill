@@ -1,7 +1,9 @@
 """Live view of a running copy; only reads the output folder.  python3 monitor.py OUT [LOG] [PORT]"""
 import json, os, sys, time
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from pathlib import Path
+
+from serve import Server
 
 PAGE = """<!doctype html><html lang=en><meta charset=utf-8><title>scrap-web monitor</title>
 <style>body{font:14px system-ui;margin:24px;color-scheme:light dark}pre,td{font-family:monospace;font-size:12px}
@@ -70,4 +72,4 @@ if __name__ == "__main__":
 
     port = int(sys.argv[3]) if len(sys.argv) > 3 else 8098
     print(f"http://localhost:{port}", flush=True)
-    ThreadingHTTPServer(("127.0.0.1", port), H).serve_forever()
+    Server(("127.0.0.1", port), H).serve_forever()

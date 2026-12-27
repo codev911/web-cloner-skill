@@ -7,6 +7,7 @@ def handle(method, url, body, store) -> (status, content_type, bytes) or None.
 """
 import collections, functools, hashlib, html, importlib.util, json, re, sys, threading, traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from socketserver import TCPServer
 from pathlib import Path
 from urllib.parse import parse_qsl, quote, unquote, urlencode, urlsplit
 
@@ -249,16 +250,23 @@ def make_handler(store, on_miss=None):
     return Handler
 
 
+class Server(ThreadingHTTPServer):
+    def server_bind(self):
+        """Without the search for the name of this computer, which can take half a minute on macOS and Windows."""
+        TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+
 def start(root, port=0, on_miss=None):
     """Start in the background; returns the server. Its port is server.server_port."""
-    s = ThreadingHTTPServer(("127.0.0.1", port), make_handler(Store(root), on_miss))
+    s = Server(("127.0.0.1", port), make_handler(Store(root), on_miss))
     threading.Thread(target=s.serve_forever, daemon=True).start()
     return s
 
 
 if __name__ == "__main__":
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8099
-    server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(Store(Path(__file__).resolve().parent)))
+    server = Server(("127.0.0.1", port), make_handler(Store(Path(__file__).resolve().parent)))
     print(f"Open http://localhost:{port}  (stop with Ctrl+C)", flush=True)
     try:
         server.serve_forever()
