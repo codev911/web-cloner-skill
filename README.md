@@ -4,6 +4,8 @@ An agent skill that copies a website so that it **works offline like the origina
 
 It records every response in a real browser, replays them with a small local server, then opens each page without a network and compares it with the live site.
 
+> **Beta.** Commands and the format of a copy can still change before 1.0.
+
 ## Install
 
 ```bash
@@ -15,6 +17,12 @@ For all your projects, or for chosen agents:
 ```bash
 npx skills add codev911/web-scraper-skill -g
 npx skills add codev911/web-scraper-skill -g -a claude-code -a codex -a opencode
+```
+
+This installs the newest state of `main`. For one fixed version, add its tag:
+
+```bash
+npx skills add codev911/web-scraper-skill@v0.1.0 -g
 ```
 
 Update it later with `npx skills update scrap-web`. An update can replace adapters that the skill learned on your computer: copy your own files from its `adapters/` folder first.
@@ -52,6 +60,16 @@ python3 scripts/scrap.py --help
 ## Adapters
 
 A recording cannot answer a search for words nobody typed. An adapter makes that answer from the copied pages. Algolia is included. For another service the skill writes a file to fill in, tests it, and keeps it for the next site.
+
+## Versions
+
+Tags follow [semantic versioning](https://semver.org). To release: change `VERSION` in `skills/scrap-web/scripts/scrap.py`, push it to `main`, then push the tag:
+
+```bash
+git tag v0.1.1 && git push origin v0.1.1
+```
+
+GitHub tests it on Linux, macOS and Windows, and publishes the release only when all pass and the tag fits `VERSION`.
 
 ## Limits
 
