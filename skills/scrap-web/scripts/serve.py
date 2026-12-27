@@ -252,7 +252,7 @@ def make_handler(store, on_miss=None):
 
 class Server(ThreadingHTTPServer):
     def server_bind(self):
-        """Without the search for the name of this computer, which can take half a minute on macOS and Windows."""
+        """Without the search for the name of this computer, which can take half a minute on macOS."""
         TCPServer.server_bind(self)
         self.server_name, self.server_port = self.server_address[:2]
 
