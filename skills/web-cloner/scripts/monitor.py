@@ -5,10 +5,10 @@ from pathlib import Path
 
 from serve import Server
 
-PAGE = """<!doctype html><html lang=en><meta charset=utf-8><title>scrap-web monitor</title>
+PAGE = """<!doctype html><html lang=en><meta charset=utf-8><title>web-cloner monitor</title>
 <style>body{font:14px system-ui;margin:24px;color-scheme:light dark}pre,td{font-family:monospace;font-size:12px}
 td{padding:2px 12px 2px 0;word-break:break-all}input{padding:6px;width:320px}</style>
-<h1>scrap-web monitor</h1><p id=sum role=status></p><pre id=log></pre>
+<h1>web-cloner monitor</h1><p id=sum role=status></p><pre id=log></pre>
 <label>Filter <input id=q placeholder="e.g. button or .js"></label>
 <table><thead><tr><th>Saved<th>Bytes<th>File</thead><tbody id=rows></tbody></table>
 <script>

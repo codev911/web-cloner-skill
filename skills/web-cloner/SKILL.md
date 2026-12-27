@@ -1,10 +1,10 @@
 ---
-name: scrap-web
+name: web-cloner
 description: Use when the user wants a whole website scraped, cloned, mirrored or saved for offline use and it must work like the original, with its JavaScript, data, images, dark mode, search and redirects ("scrape this site", "fullscrap", "scrap web", "clone web 1:1", "download seluruh web", "offline copy"). Also use when an earlier copy is broken - blank pages, dead JavaScript, missing images or pages, or it only opens as file://.
 license: MIT
 ---
 
-# scrap-web
+# web-cloner
 
 A copy is done when a browser **without a network** shows every page as the live site did. The scripts record every response byte for byte, replay it with a local server, and compare the two. Do not write your own crawler.
 

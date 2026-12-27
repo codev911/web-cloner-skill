@@ -23,8 +23,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
-      - run: python skills/scrap-web/scripts/test_kit.py
-      - run: python skills/scrap-web/scripts/scrap.py --help
+      - run: python skills/web-cloner/scripts/test_kit.py
+      - run: python skills/web-cloner/scripts/scrap.py --help
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
@@ -38,7 +38,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: The tag must be the version in the code
-        run: test "$TAG" = "v$(python3 skills/scrap-web/scripts/scrap.py --version)"
+        run: test "$TAG" = "v$(python3 skills/web-cloner/scripts/scrap.py --version)"
       - name: Publish, as a pre-release while the version is 0.x
         run: |
           case "$TAG" in v0.*) pre=--prerelease ;; *) pre= ;; esac

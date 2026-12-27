@@ -37,7 +37,7 @@ from urllib.parse import urljoin, urlsplit
 
 import adapters, server, sources
 
-VERSION = "0.1.0"  # the release workflow compares it with the tag
+VERSION = "0.2.0"  # the release workflow compares it with the tag
 KIT = Path(__file__).resolve().parent
 PYTHON = "python" if os.name == "nt" else "python3"
 IMAGE = os.environ.get("SCRAP_IMAGE", "docker.io/unclecode/crawl4ai:0.9.7")
@@ -90,7 +90,7 @@ def find_engine():
 
 
 def container(engine, out, script, args, online):
-    name = f"scrap-web-{os.getpid()}-{int(time.time())}"
+    name = f"web-cloner-{os.getpid()}-{int(time.time())}"
     cmd = [engine, "run", "--rm", "--name", name, "--init", "--shm-size=1g", "--memory=5g", "--cap-drop=all", "--security-opt=no-new-privileges",
            "--security-opt=label=disable", "-v", f"{KIT}:/kit:ro", "-v", f"{out}:/out", "-w", "/out", "-e", "PYTHONUNBUFFERED=1",
            "-e", "PYTHONDONTWRITEBYTECODE=1"]
@@ -143,7 +143,7 @@ def write_readme(out):
     index, pages, report, test = read("index.json"), read("pages.json"), read("report.json"), read("test-report.json")
     good = [u for u, m in pages.items() if 0 < m.get("status", 0) < 400]
     dead = [u for u, m in pages.items() if m.get("status", 0) >= 400 and u not in read("failed.json").get("pages", {})]
-    lines = [f"# Salinan offline {urlsplit(index['origin']).netloc}", "", f"Sumber: {index['origin']}  ", f"Diperbarui: {time.strftime('%Y-%m-%d %H:%M')}  ", f"Dibuat dengan: scrap-web {VERSION}", "",
+    lines = [f"# Salinan offline {urlsplit(index['origin']).netloc}", "", f"Sumber: {index['origin']}  ", f"Diperbarui: {time.strftime('%Y-%m-%d %H:%M')}  ", f"Dibuat dengan: web-cloner {VERSION}", "",
              "## Cara menjalankan", "", "Butuh Python 3.10 atau lebih baru. Tidak perlu internet, Podman, atau Docker.", "",
              "```bash", "cd " + quote(out), f"{PYTHON} serve.py", "```", "",
              "Buka <http://localhost:8099>. Hentikan dengan `Ctrl+C`. Kalau port 8099 terpakai: `" + PYTHON + " serve.py 8100`.", "",
