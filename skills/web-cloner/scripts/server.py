@@ -1,7 +1,16 @@
 """The long-running Crawl4AI server: find it, start it, or create it, and keep its API key.
 
 The key is in .api-key in the skill folder, readable only by the user. Nothing here prints it."""
-import json, os, re, secrets, subprocess, sys, time, urllib.error, urllib.request
+
+import json
+import os
+import re
+import secrets
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 KEY_FILE = Path(__file__).resolve().parent.parent / ".api-key"
@@ -9,10 +18,12 @@ NAME, SECRET, PORT = "crawl4ai", "crawl4ai_api_token", 11235
 
 
 def run(engine, *args, env=None, data=None):
+    """Run the container engine and return the finished process."""
     return subprocess.run([engine, *args], capture_output=True, text=True, env=env, input=data)
 
 
 def save_key(key):
+    """Keep the key in a file that only the user can read."""
     fd = os.open(KEY_FILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w") as f:
         f.write(key)
@@ -23,7 +34,9 @@ def call(base, path, key="", body=None, timeout=60):
     """(status, text); status 0 when nothing answers."""
     head = {"Content-Type": "application/json", **({"Authorization": "Bearer " + key} if key else {})}
     try:
-        with urllib.request.urlopen(urllib.request.Request(base + path, json.dumps(body).encode() if body else None, head), timeout=timeout) as r:
+        with urllib.request.urlopen(
+            urllib.request.Request(base + path, json.dumps(body).encode() if body else None, head), timeout=timeout
+        ) as r:
             return r.status, r.read().decode("utf8", "replace")
     except urllib.error.HTTPError as e:
         return e.code, e.read().decode("utf8", "replace")[:500]
@@ -38,12 +51,16 @@ def existing(engine, env):
     found = []
     for name, image, state in rows:
         # The recorder uses the same image; only the server publishes the port.
-        if re.search(r"(^|/)crawl4ai(:|@|$)", image) and "11235" in run(engine, "inspect", "--format", "{{json .HostConfig.PortBindings}}", name, env=env).stdout:
+        if (
+            re.search(r"(^|/)crawl4ai(:|@|$)", image)
+            and "11235" in run(engine, "inspect", "--format", "{{json .HostConfig.PortBindings}}", name, env=env).stdout
+        ):
             found.append((state != "running", name, state))
     return sorted(found)[0][1:] if found else None
 
 
 def address(engine, name, env):
+    """The address on this computer where the container listens."""
     for line in run(engine, "port", name, str(PORT), env=env).stdout.splitlines():
         if m := re.search(r":(\d+)\s*$", line):
             return f"http://127.0.0.1:{m[1]}"
@@ -51,6 +68,7 @@ def address(engine, name, env):
 
 
 def wait(base):
+    """True when the server answers within a minute."""
     for _ in range(60):
         if call(base, "/health", timeout=3)[0] == 200:
             return True
@@ -60,6 +78,7 @@ def wait(base):
 
 def find_key(engine, name, base, env):
     """A key that this server accepts: the saved one, else the one that the container was made with."""
+
     def works(k):
         return bool(k) and call(base, "/monitor/health", k)[0] == 200
 
@@ -68,18 +87,27 @@ def find_key(engine, name, base, env):
         return saved
     options = []
     if engine == "podman":
-        options.append(run(engine, "secret", "inspect", "--showsecret", "--format", "{{.SecretData}}", SECRET, env=env).stdout.strip())
-    for line in run(engine, "inspect", "--format", "{{range .Config.Env}}{{println .}}{{end}}", name, env=env).stdout.splitlines():
+        options.append(
+            run(
+                engine, "secret", "inspect", "--showsecret", "--format", "{{.SecretData}}", SECRET, env=env
+            ).stdout.strip()
+        )
+    for line in run(
+        engine, "inspect", "--format", "{{range .Config.Env}}{{println .}}{{end}}", name, env=env
+    ).stdout.splitlines():
         if line.startswith("CRAWL4AI_API_TOKEN="):
             options.append(line.partition("=")[2].strip())
     for k in options:
         if works(k):
             save_key(k)
             return k
-    sys.exit(f"The container '{name}' runs, but its API key is not known here. Put the key in {KEY_FILE}, or remove the container so that a new one is made.")
+    sys.exit(
+        f"The container '{name}' runs, but its API key is not known here. Put the key in {KEY_FILE}, or remove the container so that a new one is made."
+    )
 
 
 def create(engine, image, env):
+    """Make the server container with a new or the saved key. Returns its name."""
     key = (KEY_FILE.read_text().strip() if KEY_FILE.exists() else "") or secrets.token_hex(32)
     save_key(key)
     names = run(engine, "ps", "-a", "--format", "{{.Names}}", env=env).stdout.split()
@@ -89,7 +117,12 @@ def create(engine, image, env):
     if engine == "podman":
         have = run(engine, "secret", "ls", "--format", "{{.Name}}", env=env).stdout.split()
         if SECRET in have:  # made earlier for a container that is gone: use that key
-            key = run(engine, "secret", "inspect", "--showsecret", "--format", "{{.SecretData}}", SECRET, env=env).stdout.strip() or key
+            key = (
+                run(
+                    engine, "secret", "inspect", "--showsecret", "--format", "{{.SecretData}}", SECRET, env=env
+                ).stdout.strip()
+                or key
+            )
             save_key(key)
         else:
             run(engine, "secret", "create", SECRET, "-", env=env, data=key)

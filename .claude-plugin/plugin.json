@@ -1,6 +1,6 @@
 {
   "name": "web-cloner",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Clones a website so that it works offline like the original: JavaScript, data, dark mode and search.",
   "author": {
     "name": "codev911",

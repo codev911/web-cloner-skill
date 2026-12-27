@@ -1,18 +1,35 @@
 """Self-check of the recorder on a small site that fails at first. Runs in the container: python3 scrap.py selftest"""
-import json, subprocess, sys, threading
+
+import json
+import subprocess
+import sys
+import threading
 from collections import Counter
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-PAGES = {"/": "<h1>Home</h1><link rel=stylesheet href=/a.css><a href=/one>1</a><a href=/busy>2</a><a href=/broken>3</a><a href=/skip/x>4</a>", "/one": "<h1>One</h1><a href=/two>2</a>",
-         "/two": "<h1>Two</h1><a href=/three>3</a>", "/three": "<h1>Three</h1>", "/busy": "<h1>Busy</h1>", "/skip/x": "<h1>Skip</h1>", "/a.css": "h1{color:red}"}
-hits = Counter()
+PAGES = {
+    "/": "<h1>Home</h1><link rel=stylesheet href=/a.css><a href=/one>1</a><a href=/busy>2</a><a href=/broken>3</a><a href=/skip/x>4</a>",
+    "/one": "<h1>One</h1><a href=/two>2</a>",
+    "/two": "<h1>Two</h1><a href=/three>3</a>",
+    "/three": "<h1>Three</h1>",
+    "/busy": "<h1>Busy</h1>",
+    "/skip/x": "<h1>Skip</h1>",
+    "/a.css": "h1{color:red}",
+}
+hits: Counter[str] = Counter()
 
 
 class Site(BaseHTTPRequestHandler):
+    """A small site on which some pages fail at first and one always fails."""
+
     def do_GET(self):
         hits[self.path] += 1
-        fails = self.path == "/broken" or (self.path == "/busy" and hits["/busy"] < 3) or (self.path == "/a.css" and hits["/a.css"] < 6)
+        fails = (
+            self.path == "/broken"
+            or (self.path == "/busy" and hits["/busy"] < 3)
+            or (self.path == "/a.css" and hits["/a.css"] < 6)
+        )
         body = b"later" if fails else PAGES.get(self.path, "").encode()
         self.send_response(503 if fails else 200 if body else 404)
         self.send_header("Content-Type", "text/css" if self.path.endswith("css") else "text/html")
@@ -30,9 +47,16 @@ base = f"http://127.0.0.1:{server.server_port}"
 
 
 def record(*args):
-    subprocess.run([sys.executable, "/kit/record.py", base + "/", "--pause", "0", "--exclude", "/skip/*", *args], check=True)
+    """Run the recorder. Returns pages, stored responses and failures."""
+    subprocess.run(
+        [sys.executable, "/kit/record.py", base + "/", "--pause", "0", "--exclude", "/skip/*", *args], check=True
+    )
     read = lambda n: json.loads((Path("/out") / n).read_text())
-    return {u.removeprefix(base): m for u, m in read("pages.json").items()}, read("index.json")["entries"], read("failed.json")
+    return (
+        {u.removeprefix(base): m for u, m in read("pages.json").items()},
+        read("index.json")["entries"],
+        read("failed.json"),
+    )
 
 
 pages, entries, failed = record("--depth", "1")

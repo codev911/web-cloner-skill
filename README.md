@@ -22,7 +22,7 @@ npx skills add codev911/web-cloner-skill -g -a claude-code -a codex -a opencode
 This installs the newest state of `main`. For one fixed version, add its tag:
 
 ```bash
-npx skills add codev911/web-cloner-skill@v0.2.1 -g
+npx skills add codev911/web-cloner-skill@v0.2.2 -g
 ```
 
 Update it later with `npx skills update web-cloner`. An update can replace adapters that the skill learned on your computer: copy your own files from its `adapters/` folder first.
@@ -63,13 +63,7 @@ A recording cannot answer a search for words nobody typed. An adapter makes that
 
 ## Versions
 
-Tags follow [semantic versioning](https://semver.org). To release: change `VERSION` in `skills/web-cloner/scripts/scrap.py` and `version` in `.claude-plugin/plugin.json`, push it to `main`, then push the tag:
-
-```bash
-git tag v0.2.2 && git push origin v0.2.2
-```
-
-GitHub tests it on Linux, macOS and Windows, and publishes the release only when all pass and the tag fits both.
+Tags follow [semantic versioning](https://semver.org). A release is published only after its tests pass on Linux, macOS and Windows.
 
 Up to 0.1.0 the skill was called `scrap-web`. After installing `web-cloner`, remove the old one with `npx skills remove scrap-web`.
 
@@ -92,7 +86,7 @@ The skill uses the official Crawl4AI container image, `docker.io/unclecode/crawl
 
 ## Contributing
 
-Issues and pull requests are welcome. Please follow the [code of conduct](CODE_OF_CONDUCT.md).
+Issues and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) has the setup, the checks and the rules, and [docs/architecture.md](docs/architecture.md) shows how it works. Please follow the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## License
 

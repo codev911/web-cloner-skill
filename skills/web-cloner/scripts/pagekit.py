@@ -23,6 +23,7 @@ TOP = "() => [document.scrollingElement, ...document.querySelectorAll('main,[rol
 
 
 async def settle(page, ms=6000):
+    """Wait until the page asks for nothing more, but not longer than ms."""
     try:
         await page.wait_for_load_state("networkidle", timeout=ms)
     except Exception:

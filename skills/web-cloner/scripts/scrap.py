@@ -30,14 +30,27 @@ Environment: SCRAP_CONTAINER_ENGINE=podman|docker  SCRAP_IMAGE=...
 
 This product includes software developed by UncleCode (https://x.com/unclecode) as part of the Crawl4AI project (https://github.com/unclecode/crawl4ai).
 """
-import html, json, os, re, shlex, shutil, signal, subprocess, sys, time
+
+import html
+import io
+import json
+import os
+import re
+import shlex
+import shutil
+import signal
+import subprocess
+import sys
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit
 
-import adapters, server, sources
+import adapters
+import server
+import sources
 
-VERSION = "0.2.1"  # the release workflow compares it with the tag
+VERSION = "0.2.2"  # the release workflow compares it with the tag
 KIT = Path(__file__).resolve().parent
 PYTHON = "python" if os.name == "nt" else "python3"
 IMAGE = os.environ.get("SCRAP_IMAGE", "docker.io/unclecode/crawl4ai:0.9.7")
@@ -48,6 +61,7 @@ START = {
 
 
 def engine_env():
+    """The environment for the container engine."""
     env = dict(os.environ)
     # A snap editor points this at a folder that changes with every update; rootless Podman then refuses to start.
     if "/snap/" in env.get("XDG_DATA_HOME", ""):
@@ -83,17 +97,41 @@ def find_engine():
             return name
     print("No container engine answered `info`:", file=sys.stderr)
     for name, why in failed.items():
-        print(f"  {name:7} {why}" + ("" if why == "not on PATH" else f"\n          start it. {START[name]}"), file=sys.stderr)
+        print(
+            f"  {name:7} {why}" + ("" if why == "not on PATH" else f"\n          start it. {START[name]}"),
+            file=sys.stderr,
+        )
     if all(w == "not on PATH" for w in failed.values()):
         print("Install one: podman (no root daemon) or docker, from the system's package manager.", file=sys.stderr)
     sys.exit(2)
 
 
 def container(engine, out, script, args, online):
+    """Run one script of the kit in a container that is removed afterwards. Returns its exit code."""
     name = f"web-cloner-{os.getpid()}-{int(time.time())}"
-    cmd = [engine, "run", "--rm", "--name", name, "--init", "--shm-size=1g", "--memory=5g", "--cap-drop=all", "--security-opt=no-new-privileges",
-           "--security-opt=label=disable", "-v", f"{KIT}:/kit:ro", "-v", f"{out}:/out", "-w", "/out", "-e", "PYTHONUNBUFFERED=1",
-           "-e", "PYTHONDONTWRITEBYTECODE=1"]
+    cmd = [
+        engine,
+        "run",
+        "--rm",
+        "--name",
+        name,
+        "--init",
+        "--shm-size=1g",
+        "--memory=5g",
+        "--cap-drop=all",
+        "--security-opt=no-new-privileges",
+        "--security-opt=label=disable",
+        "-v",
+        f"{KIT}:/kit:ro",
+        "-v",
+        f"{out}:/out",
+        "-w",
+        "/out",
+        "-e",
+        "PYTHONUNBUFFERED=1",
+        "-e",
+        "PYTHONDONTWRITEBYTECODE=1",
+    ]
     # Files in OUT must belong to the user: root is the user in rootless Podman, but the real root in Docker.
     if engine == "podman":
         cmd += ["--user", "0:0"]
@@ -116,8 +154,14 @@ def write_text(out, base, key):
     def one(item):
         u, m = item
         page = (out / m["rendered"]).read_text("utf8")
-        page = re.sub(r"<(script|style|svg|noscript)\b.*?</\1\s*>|<link\b[^>]*>|<base\b[^>]*>", "", page, flags=re.S | re.I)
-        page = re.sub(r'(\s(?:href|src)=")([^"]*)"', lambda x: x[1] + ("" if x[2].startswith("data:") else html.escape(urljoin(u, html.unescape(x[2])))) + '"', page)
+        page = re.sub(
+            r"<(script|style|svg|noscript)\b.*?</\1\s*>|<link\b[^>]*>|<base\b[^>]*>", "", page, flags=re.S | re.I
+        )
+        page = re.sub(
+            r'(\s(?:href|src)=")([^"]*)"',
+            lambda x: x[1] + ("" if x[2].startswith("data:") else html.escape(urljoin(u, html.unescape(x[2])))) + '"',
+            page,
+        )
         for _ in range(2):
             status, answer = server.call(base, "/md", key, {"url": "raw:" + page, "f": "raw"}, 120)
             if status == 200:
@@ -134,6 +178,7 @@ def write_text(out, base, key):
 
 
 def quote(x):
+    """Quote for the shell of this system."""
     return f'"{x}"' if os.name == "nt" else shlex.quote(str(x))
 
 
@@ -143,52 +188,118 @@ def write_readme(out):
     index, pages, report, test = read("index.json"), read("pages.json"), read("report.json"), read("test-report.json")
     good = [u for u, m in pages.items() if 0 < m.get("status", 0) < 400]
     dead = [u for u, m in pages.items() if m.get("status", 0) >= 400 and u not in read("failed.json").get("pages", {})]
-    lines = [f"# Salinan offline {urlsplit(index['origin']).netloc}", "", f"Sumber: {index['origin']}  ", f"Diperbarui: {time.strftime('%Y-%m-%d %H:%M')}  ", f"Dibuat dengan: web-cloner {VERSION}", "",
-             "## Cara menjalankan", "", "Butuh Python 3.10 atau lebih baru. Tidak perlu internet, Podman, atau Docker.", "",
-             "```bash", "cd " + quote(out), f"{PYTHON} serve.py", "```", "",
-             "Buka <http://localhost:8099>. Hentikan dengan `Ctrl+C`. Kalau port 8099 terpakai: `" + PYTHON + " serve.py 8100`.", "",
-             "Jangan buka file HTML langsung (`file://`): browser memblokir JavaScript dan datanya. Jendela private/incognito juga bisa gagal.", "",
-             "## Hasil pengecekan", "", f"- {len(good)} halaman dan {len(index['entries'])} respons terekam."]
+    lines = [
+        f"# Salinan offline {urlsplit(index['origin']).netloc}",
+        "",
+        f"Sumber: {index['origin']}  ",
+        f"Diperbarui: {time.strftime('%Y-%m-%d %H:%M')}  ",
+        f"Dibuat dengan: web-cloner {VERSION}",
+        "",
+        "## Cara menjalankan",
+        "",
+        "Butuh Python 3.10 atau lebih baru. Tidak perlu internet, Podman, atau Docker.",
+        "",
+        "```bash",
+        "cd " + quote(out),
+        f"{PYTHON} serve.py",
+        "```",
+        "",
+        "Buka <http://localhost:8099>. Hentikan dengan `Ctrl+C`. Kalau port 8099 terpakai: `"
+        + PYTHON
+        + " serve.py 8100`.",
+        "",
+        "Jangan buka file HTML langsung (`file://`): browser memblokir JavaScript dan datanya. Jendela private/incognito juga bisa gagal.",
+        "",
+        "## Hasil pengecekan",
+        "",
+        f"- {len(good)} halaman dan {len(index['entries'])} respons terekam.",
+    ]
     if report:
         same, clicks = report["pages"] - len(report["different"]), report["navigation"].values()
-        lines += [f"- {same} dari {report['pages']} halaman yang dicek cocok dengan situs asli, tanpa jaringan.",
-                  f"- {sum(v == 'ok' for v in clicks)} dari {len(clicks)} klik link berhasil.", f"- {len(report['missing'])} permintaan tidak punya rekaman."]
+        lines += [
+            f"- {same} dari {report['pages']} halaman yang dicek cocok dengan situs asli, tanpa jaringan.",
+            f"- {sum(v == 'ok' for v in clicks)} dari {len(clicks)} klik link berhasil.",
+            f"- {len(report['missing'])} permintaan tidak punya rekaman.",
+        ]
         lines += [f"  - Beda: {u}: {'; '.join(d)[:200]}" for u, d in list(report["different"].items())[:20]]
         if report["needs_internet"]:
             lines.append("- Tetap butuh internet: " + ", ".join(report["needs_internet"]) + ".")
     else:
         lines.append("- Belum dicek. Jalankan `verify`.")
     if test:
-        lines.append("- Tes fitur: " + ("lolos semua." if not test["failed"] and not test["missing"] else "gagal: " + (", ".join(test["failed"]) or "ada permintaan tanpa rekaman") + "."))
+        lines.append(
+            "- Tes fitur: "
+            + (
+                "lolos semua."
+                if not test["failed"] and not test["missing"]
+                else "gagal: " + (", ".join(test["failed"]) or "ada permintaan tanpa rekaman") + "."
+            )
+        )
     else:
         lines.append("- Tes fitur (tema, pencarian, dan lainnya) belum dijalankan.")
     lost = read("failed.json")
     for what, name in (("pages", "halaman"), ("files", "file")):
         if lost.get(what):
-            lines.append(f"- {len(lost[what])} {name} gagal diambil setelah dicoba berulang (lihat `failed.json`). Jalankan perintah di \"Memperbarui\" untuk mencobanya lagi.")
+            lines.append(
+                f'- {len(lost[what])} {name} gagal diambil setelah dicoba berulang (lihat `failed.json`). Jalankan perintah di "Memperbarui" untuk mencobanya lagi.'
+            )
     if dead:
         lines.append(f"- {len(dead)} link memang mati di situs asli.")
     state = read("state.json")
     chosen = state.get("options", {})
-    limits = "".join(f" --{n.replace('_', '-')} {quote(chosen[n])}" for n in ("depth", "max_pages", "prefix") if chosen.get(n) not in (None, 0, "/"))
+    limits = "".join(
+        f" --{n.replace('_', '-')} {quote(chosen[n])}"
+        for n in ("depth", "max_pages", "prefix")
+        if chosen.get(n) not in (None, 0, "/")
+    )
     limits += "".join(" --exclude " + quote(x) for x in chosen.get("exclude", []))
     if state.get("waiting"):
-        lines.append(f"- {len(state['waiting'])} halaman lain diketahui tapi di luar batas yang dipilih ({limits.strip() or 'tanpa batas'}), jadi tidak ikut disalin.")
-    names = {"serve.py": "server lokal", "files/": "semua file asli, per host", "index.json": "daftar alamat ke file", "pages.json": "daftar halaman dan ukurannya",
-             "source/": "kode sumber dari repo publik", "sources.json": "repo publik yang disebut situs ini",
-             "adapters/": "jawaban untuk pencarian dan sejenisnya", "text/": "isi tiap halaman dalam Markdown", "rendered/": "HTML setelah JavaScript jalan",
-             "screenshots/": "tangkapan layar versi offline", "report.json": "hasil pengecekan lengkap"}
-    lines += ["", "## Isi folder", "", "| Nama | Isi |", "| --- | --- |", *(f"| `{n}` | {d} |" for n, d in names.items() if (out / n).exists()), "",
-              "Untuk dipindah ke komputer lain, yang wajib dibawa: `serve.py`, `index.json`, `pages.json`, `files/`, `text/`, dan `adapters/` kalau ada.", "",
-              "## Memperbarui", "", "```bash", f"{PYTHON} {quote(KIT / 'scrap.py')} all {quote(index['origin'])} {quote(out)}{limits}", "```", "",
-              "Perintah ini melanjutkan rekaman yang ada. Untuk rekaman yang benar-benar baru, pakai folder kosong.", "",
-              "## Batasan", "", "- Login, pembayaran, koneksi langsung (WebSocket), dan menyimpan data tidak berfungsi.",
-              "- Desain dan isinya milik pemilik situs. Pakai secara lokal, jangan dipublikasikan.", ""]
+        lines.append(
+            f"- {len(state['waiting'])} halaman lain diketahui tapi di luar batas yang dipilih ({limits.strip() or 'tanpa batas'}), jadi tidak ikut disalin."
+        )
+    names = {
+        "serve.py": "server lokal",
+        "files/": "semua file asli, per host",
+        "index.json": "daftar alamat ke file",
+        "pages.json": "daftar halaman dan ukurannya",
+        "source/": "kode sumber dari repo publik",
+        "sources.json": "repo publik yang disebut situs ini",
+        "adapters/": "jawaban untuk pencarian dan sejenisnya",
+        "text/": "isi tiap halaman dalam Markdown",
+        "rendered/": "HTML setelah JavaScript jalan",
+        "screenshots/": "tangkapan layar versi offline",
+        "report.json": "hasil pengecekan lengkap",
+    }
+    lines += [
+        "",
+        "## Isi folder",
+        "",
+        "| Nama | Isi |",
+        "| --- | --- |",
+        *(f"| `{n}` | {d} |" for n, d in names.items() if (out / n).exists()),
+        "",
+        "Untuk dipindah ke komputer lain, yang wajib dibawa: `serve.py`, `index.json`, `pages.json`, `files/`, `text/`, dan `adapters/` kalau ada.",
+        "",
+        "## Memperbarui",
+        "",
+        "```bash",
+        f"{PYTHON} {quote(KIT / 'scrap.py')} all {quote(index['origin'])} {quote(out)}{limits}",
+        "```",
+        "",
+        "Perintah ini melanjutkan rekaman yang ada. Untuk rekaman yang benar-benar baru, pakai folder kosong.",
+        "",
+        "## Batasan",
+        "",
+        "- Login, pembayaran, koneksi langsung (WebSocket), dan menyimpan data tidak berfungsi.",
+        "- Desain dan isinya milik pemilik situs. Pakai secara lokal, jangan dipublikasikan.",
+        "",
+    ]
     (out / "README.md").write_text("\n".join(lines), "utf8")
     print(f"readme: {out / 'README.md'}", flush=True)
 
 
 def main():
+    """Read the command line and run one command. Returns the exit code."""
     a = sys.argv[1:]
     if not a or a[0] in ("-h", "--help"):
         print(__doc__)
@@ -208,12 +319,24 @@ def main():
     if cmd == "selftest":
         out = Path(rest[0]).resolve() if rest else sys.exit("selftest needs an empty folder")
         out.mkdir(parents=True)
-        return container(find_engine(), out, "test_record.py", [], False)
+        return container(find_engine(), out, "selftest.py", [], False)
     if cmd == "init":
         server.ensure(find_engine(), IMAGE, engine_env())
         return 0
     url = rest.pop(0) if cmd in ("all", "record") and rest else None
-    if not rest or cmd not in ("all", "record", "verify", "repair", "test", "serve", "text", "adapt", "learn", "sources", "clone"):
+    if not rest or cmd not in (
+        "all",
+        "record",
+        "verify",
+        "repair",
+        "test",
+        "serve",
+        "text",
+        "adapt",
+        "learn",
+        "sources",
+        "clone",
+    ):
         sys.exit(__doc__)
     if url and urlsplit(url).scheme not in ("http", "https"):
         sys.exit(f"Not a web address: {url}")
@@ -225,7 +348,7 @@ def main():
         if "--seeds" in opts:
             i = opts.index("--seeds") + 1
             shutil.copyfile(opts[i], out / "seeds.txt")
-            del opts[i - 1:i + 1]
+            del opts[i - 1 : i + 1]
     elif not (out / "index.json").exists():
         sys.exit(f"{out} is not a copy made by this tool.")
     if (out / "index.json").exists() or url:
@@ -304,11 +427,14 @@ def main():
     write_text(out, base, key)  # after the repairs: they can add pages
     sources.show(out)
     write_readme(out)
-    print(f"\n{'PASS' if code == 0 else 'NOT DONE: read ' + str(out / 'report.json')}\nOpen it: {PYTHON} {quote(out / 'serve.py')}")
+    print(
+        f"\n{'PASS' if code == 0 else 'NOT DONE: read ' + str(out / 'report.json')}\nOpen it: {PYTHON} {quote(out / 'serve.py')}"
+    )
     return code
 
 
 if __name__ == "__main__":
-    sys.stdout.reconfigure(errors="replace")  # a Windows console cannot show every letter
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(errors="replace")  # a Windows console cannot show every letter
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
     sys.exit(main())

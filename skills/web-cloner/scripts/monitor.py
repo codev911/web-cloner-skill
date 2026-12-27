@@ -1,5 +1,9 @@
 """Live view of a running copy; only reads the output folder.  python3 monitor.py OUT [LOG] [PORT]"""
-import json, os, sys, time
+
+import json
+import os
+import sys
+import time
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 
@@ -28,6 +32,7 @@ tick();
 
 
 def load(f):
+    """Read a JSON file, or {} when it cannot be read now."""
     try:
         return json.loads(f.read_text("utf8"))
     except (OSError, ValueError):  # not there yet, or being written right now
@@ -35,6 +40,7 @@ def load(f):
 
 
 def data(out, log=None):
+    """What the page shows: counts, the newest files and the end of the log."""
     files, root = [], out / "files"
     for d, _, names in os.walk(root):
         for n in names:
@@ -47,9 +53,15 @@ def data(out, log=None):
     files.sort(reverse=True)
     pages = load(out / "pages.json")
     tail = log.read_text("utf8", "replace").splitlines()[-8:] if log and log.is_file() else []
-    return {"pages": len(pages), "bad": sum(not 0 < p.get("status", 0) < 400 for p in pages.values()),
-            "waiting": len(load(out / "state.json").get("waiting", [])), "files": files, "bytes": sum(f[1] for f in files),
-            "idle": int(time.time() - files[0][0]) if files else 0, "log": "\n".join(tail)}
+    return {
+        "pages": len(pages),
+        "bad": sum(not 0 < p.get("status", 0) < 400 for p in pages.values()),
+        "waiting": len(load(out / "state.json").get("waiting", [])),
+        "files": files,
+        "bytes": sum(f[1] for f in files),
+        "idle": int(time.time() - files[0][0]) if files else 0,
+        "log": "\n".join(tail),
+    }
 
 
 if __name__ == "__main__":
@@ -58,6 +70,8 @@ if __name__ == "__main__":
     out, log = Path(sys.argv[1]), Path(sys.argv[2]) if len(sys.argv) > 2 else None
 
     class H(BaseHTTPRequestHandler):
+        """Sends the page, and its data on /data."""
+
         def do_GET(self):
             js = self.path == "/data"
             body = (json.dumps(data(out, log)) if js else PAGE).encode()

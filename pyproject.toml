@@ -1,0 +1,38 @@
+# Tools for working on the skill. The skill itself needs only Python.
+[project]
+name = "web-cloner-dev"
+version = "0"  # the version of the skill is in scrap.py and plugin.json
+requires-python = ">=3.10"
+
+[tool.uv]
+package = false
+
+[dependency-groups]
+dev = ["mypy", "ruff"]
+
+[tool.ruff]
+target-version = "py310"
+line-length = 120
+extend-exclude = ["*.md"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "B", "I", "UP", "D100", "D101", "D103"]
+ignore = ["E731"]  # short lambdas with a name are fine here
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["D"]
+"skills/web-cloner/scripts/{record,verify}.py" = ["E402"]  # the kit is mounted at /kit
+
+[tool.ruff.lint.isort]  # kit sets the path to the scripts, so it comes before them
+section-order = ["future", "standard-library", "kit", "third-party", "first-party", "local-folder"]
+sections = { kit = ["kit"] }
+
+[tool.mypy]
+python_version = "3.10"
+files = ["skills/web-cloner/scripts", "skills/web-cloner/adapters", "tests"]
+mypy_path = "skills/web-cloner/scripts"
+check_untyped_defs = true
+
+[[tool.mypy.overrides]]
+module = "playwright.*"  # only in the container
+ignore_missing_imports = true

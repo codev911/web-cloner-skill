@@ -1,0 +1,5 @@
+#!/bin/sh
+# Unit tests.
+set -e
+command -v uv >/dev/null || { echo "pre-push needs uv: https://docs.astral.sh/uv" >&2; exit 1; }
+uv run --locked python -m unittest discover -s tests -b

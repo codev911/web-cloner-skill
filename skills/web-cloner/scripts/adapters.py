@@ -4,27 +4,29 @@ An adapter has a first line that says what it is for, and two functions:
   detect(method, url, body) -> bool                  is this request mine? Uses the kind of service, never one site's name
   handle(method, url, body, store) -> (status, content_type, bytes) or None
 """
-import ast, importlib.util, json, re, shutil, sys
+
+import ast
+import json
+import re
+import shutil
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from serve import load
+
 LIBRARY = Path(__file__).resolve().parent.parent / "adapters"
-SECRET = re.compile(r"(?i)(api[_-]?key|token|secret|authorization|password)[\"']?\s*[:=]\s*[\"'][\w./+-]{12,}|eyJ[\w-]{20,}\.")
-
-
-def load(path):
-    spec = importlib.util.spec_from_file_location("adapter_" + path.stem.replace("-", "_"), path)
-    mod = importlib.util.module_from_spec(spec)
-    sys.dont_write_bytecode = True
-    spec.loader.exec_module(mod)
-    return mod
+SECRET = re.compile(
+    r"(?i)(api[_-]?key|token|secret|authorization|password)[\"']?\s*[:=]\s*[\"'][\w./+-]{12,}|eyJ[\w-]{20,}\."
+)
 
 
 def purpose(path):
+    """The first line of the docstring of an adapter."""
     return (ast.get_docstring(ast.parse(path.read_text("utf8"))) or "no description").splitlines()[0]
 
 
 def show():
+    """List the adapters of the skill."""
     for f in sorted(LIBRARY.glob("*.py")):
         print(f"{f.stem:20} {purpose(f)}")
 
@@ -91,7 +93,8 @@ def handle(method, url, body, store):
 
 def adapt(out):
     """Use an adapter from the library for each unanswered request, or write a file to fill in. Returns what is left to write."""
-    todo, mine, left = unanswered(out), out / "adapters", []
+    todo, mine = unanswered(out), out / "adapters"
+    left: list[Path] = []
     mine.mkdir(exist_ok=True)
     if not todo:
         print("adapt: every request has an answer")
@@ -122,8 +125,17 @@ def adapt(out):
         f = mine / (re.sub(r"\W+", "-", host + urlsplit(m["url"]).path).strip("-")[:60] + ".py")
         if not f.exists():
             file, answer = sample(out, m["method"], m["url"])
-            f.write_text(SKELETON.format(method=m["method"], url=m["url"][:300], body=" ".join(m["body"][:600].split()), file=file, host=host,
-                                         answer="\n".join("#   " + x for x in answer.splitlines())), "utf8")
+            f.write_text(
+                SKELETON.format(
+                    method=m["method"],
+                    url=m["url"][:300],
+                    body=" ".join(m["body"][:600].split()),
+                    file=file,
+                    host=host,
+                    answer="\n".join("#   " + x for x in answer.splitlines()),
+                ),
+                "utf8",
+            )
         have[f.name] = load(f)
         left.append(f)
         print(f"  {m['method']} {m['url'][:90]}\n    no adapter in the library. Write {f}")
@@ -153,11 +165,15 @@ def learn(out, path, name):
     if SECRET.search(text):
         wrong.append("it holds something like a key or a password")
     if brand.lower() in text.lower():
-        wrong.append(f"it names this site ({brand}): recognise the service instead, and remove the comments with the sample")
+        wrong.append(
+            f"it names this site ({brand}): recognise the service instead, and remove the comments with the sample"
+        )
     mod = load(f)
     if not all(callable(getattr(mod, x, None)) for x in ("detect", "handle")):
         wrong.append("detect or handle is missing")
-    elif mod.detect("GET", "https://example.com/about", b"") or mod.detect("POST", "https://example.com/contact", b"a=1"):
+    elif mod.detect("GET", "https://example.com/about", b"") or mod.detect(
+        "POST", "https://example.com/contact", b"a=1"
+    ):
         wrong.append("detect says yes to requests that have nothing to do with it")
     to = LIBRARY / f"{name}.py"
     if to.exists() and to.read_text("utf8") == text:

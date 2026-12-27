@@ -1,5 +1,16 @@
 """Runs in the container. Opens every page of a site in a browser and keeps every response as it was sent."""
-import argparse, asyncio, fnmatch, hashlib, json, mimetypes, os, re, shutil, sys, time
+
+import argparse
+import asyncio
+import fnmatch
+import hashlib
+import json
+import mimetypes
+import os
+import re
+import shutil
+import sys
+import time
 from collections import Counter, defaultdict
 from pathlib import Path
 from urllib.parse import unquote, urldefrag, urljoin, urlsplit
@@ -11,12 +22,19 @@ from playwright.async_api import async_playwright
 from serve import LIVE, TELEMETRY, key, steady
 
 OUT = Path("/out")
-EXT = ("png jpg jpeg gif svg webp avif ico bmp mp4 webm mov m4v mp3 wav ogg woff woff2 ttf otf eot css js mjs json map txt md xml pdf zip "
-       "csv webmanifest wasm glb gltf bin vtt riv lottie").split()
+EXT = (
+    "png jpg jpeg gif svg webp avif ico bmp mp4 webm mov m4v mp3 wav ogg woff woff2 ttf otf eot css js mjs json map txt md xml pdf zip "
+    "csv webmanifest wasm glb gltf bin vtt riv lottie"
+).split()
 MEDIA = set("png jpg jpeg gif svg webp avif ico mp4 webm mp3 woff woff2 ttf otf pdf".split())
 PASSING = (0, 408, 425, 429, 500, 502, 503, 504)  # failures that a later try can solve; 0 is no answer
 UNSAFE = re.compile(r"/(log-?out|sign-?out|delete|remove|unsubscribe|cart/add|add-to-cart)\b", re.I)
-ASSET = re.compile(r"[\"'`(=]((?:(?:https?:)?//[\w.:-]+/)?[\w@.~%+/-]*[\w@~%+)-]\.(?:" + "|".join(EXT) + r")(?:\?[\w.=&%+-]*)?)(?=[\"'`)\\])", re.I)
+ASSET = re.compile(
+    r"[\"'`(=]((?:(?:https?:)?//[\w.:-]+/)?[\w@.~%+/-]*[\w@~%+)-]\.(?:"
+    + "|".join(EXT)
+    + r")(?:\?[\w.=&%+-]*)?)(?=[\"'`)\\])",
+    re.I,
+)
 HTML_URL = re.compile(r"\s(?:src|href|poster|data-src|data-bg|content|xlink:href)\s*=\s*[\"']([^\"']+)[\"']", re.I)
 SRCSET = re.compile(r"\s(?:srcset|data-srcset|imagesrcset)\s*=\s*[\"']([^\"']+)[\"']", re.I)
 CSS_URL = re.compile(r"url\(\s*(?:&quot;|[\"'])?([^\"')&]+)|@import\s+[\"']([^\"']+)", re.I)
@@ -41,6 +59,8 @@ CHUNKS = """() => {
 
 
 class Recorder:
+    """One recording: the queue of pages, the stored responses and what still fails."""
+
     def __init__(self, a):
         self.a = a
         have = (OUT / "index.json").exists()
@@ -50,21 +70,36 @@ class Recorder:
         self.entries = old.get("entries", {})
         self.used = {e["file"].lower() for e in self.entries.values() if e.get("file")}
         self.pages = json.loads((OUT / "pages.json").read_text()) if have else {}
-        self.state = json.loads((OUT / "state.json").read_text()) if (OUT / "state.json").exists() else {"scanned": [], "tried": []}
+        self.state = (
+            json.loads((OUT / "state.json").read_text())
+            if (OUT / "state.json").exists()
+            else {"scanned": [], "tried": []}
+        )
         self.scanned, self.tried = set(self.state["scanned"]), set(self.state["tried"])
         if a.repair:  # stay inside the limits of the recording
             for name, v in self.state.get("options", {}).items():
                 setattr(a, name, v)
         self.queue, self.next, self.doing = [], [], {}  # (address, clicks from the start)
-        self.queued, self.waiting = set(self.pages), dict(self.state.get("waiting", {}))  # waiting: known, but outside the limits
+        self.queued, self.waiting = (
+            set(self.pages),
+            dict(self.state.get("waiting", {})),
+        )  # waiting: known, but outside the limits
         self.pending, self.jobs, self.chunks = set(), set(), set()
         self.lost = json.loads((OUT / "failed.json").read_text())["files"] if (OUT / "failed.json").exists() else {}
-        self.queries, self.blocked, self.robots = Counter(), set(), None
+        self.queries, self.blocked, self.robots = Counter[str](), set(), None
 
     def save(self):
-        self.state = {"options": {n: getattr(self.a, n) for n in ("depth", "max_pages", "prefix", "exclude")},
-                      "waiting": {**self.waiting, **self.doing, **dict(self.queue + self.next)}, "scanned": sorted(self.scanned), "tried": sorted(self.tried)}
-        for name, d in (("index.json", {"origin": self.origin, "entries": self.entries}), ("pages.json", self.pages), ("state.json", self.state)):
+        self.state = {
+            "options": {n: getattr(self.a, n) for n in ("depth", "max_pages", "prefix", "exclude")},
+            "waiting": {**self.waiting, **self.doing, **dict(self.queue + self.next)},
+            "scanned": sorted(self.scanned),
+            "tried": sorted(self.tried),
+        }
+        for name, d in (
+            ("index.json", {"origin": self.origin, "entries": self.entries}),
+            ("pages.json", self.pages),
+            ("state.json", self.state),
+        ):
             t = OUT / (name + ".part")
             t.write_text(json.dumps(d, indent=0))
             os.replace(t, OUT / name)
@@ -102,8 +137,17 @@ class Recorder:
                 p.write_bytes(data)
             self.used.add(f.lower())
             e["file"] = f
-        keep = {h: v for h, v in (headers or {}).items() if h in ("content-disposition", "content-language", "link", "vary") or
-                (h.startswith("x-") and not re.match(r"x-(frame|amz|cache|served|request|content-type|xss|permitted|robots|powered|trace|github)", h))}
+        keep = {
+            h: v
+            for h, v in (headers or {}).items()
+            if h in ("content-disposition", "content-language", "link", "vary")
+            or (
+                h.startswith("x-")
+                and not re.match(
+                    r"x-(frame|amz|cache|served|request|content-type|xss|permitted|robots|powered|trace|github)", h
+                )
+            )
+        }
         if keep:
             e["headers"] = {h: v.replace("\n", ", ") for h, v in keep.items() if v.isascii()}
         self.entries[k] = e
@@ -143,10 +187,18 @@ class Recorder:
             try:
                 r = await self.ctx.request.get(u, timeout=60000, max_redirects=5)
                 if r.status in (429, 500, 502, 503, 504) and n < 2:
-                    await asyncio.sleep(int(r.headers.get("retry-after", "0")) if r.headers.get("retry-after", "").isdigit() else 2 * (n + 1))
+                    await asyncio.sleep(
+                        int(r.headers.get("retry-after", "0"))
+                        if r.headers.get("retry-after", "").isdigit()
+                        else 2 * (n + 1)
+                    )
                     continue
                 ctype, data = r.headers.get("content-type", ""), await r.body()
-                fake = ctype.startswith("text/html") and ext(u) not in ("", "html", "htm")  # a "not found" page sent as success
+                fake = ctype.startswith("text/html") and ext(u) not in (
+                    "",
+                    "html",
+                    "htm",
+                )  # a "not found" page sent as success
                 if r.status in PASSING:
                     self.lost[u] = f"status {r.status}"
                 else:
@@ -268,7 +320,10 @@ class Recorder:
                     n = len(self.pages)
                     if n % 10 == 0:
                         self.save()
-                        print(f"  {n} pages, {len(self.queue) + len(self.next)} waiting, {len(self.entries)} files, {int(time.time() - start)} s", flush=True)
+                        print(
+                            f"  {n} pages, {len(self.queue) + len(self.next)} waiting, {len(self.entries)} files, {int(time.time() - start)} s",
+                            flush=True,
+                        )
                     if shutil.disk_usage(OUT).free < 5 * 2**30:
                         self.save()
                         sys.exit("STOP: less than 5 GB of disk left")
@@ -290,13 +345,19 @@ class Recorder:
         async def one(u):
             async with gate:
                 return u, await self.get(u, keep_errors)
+
         return await asyncio.gather(*(one(u) for u in urls))
 
     def scan(self):
         """Read the text files for the names of files that no page asked for yet."""
-        sure, maybe, routes = set(), defaultdict(set), set()
+        sure, maybe = set(), defaultdict(set)
+        routes: set[str] = set()
         roots = {urlsplit(p).path.split("/")[1] for p in self.pages if urlsplit(p).path.count("/") >= 1} - {""}
-        route = re.compile(r"[\"'`](/(?:" + "|".join(map(re.escape, sorted(roots))) + r")(?:/[\w.~%-]+)*)/?[\"'`]") if roots else None
+        route = (
+            re.compile(r"[\"'`](/(?:" + "|".join(map(re.escape, sorted(roots))) + r")(?:/[\w.~%-]+)*)/?[\"'`]")
+            if roots
+            else None
+        )
         for k, e in list(self.entries.items()):
             kind = e.get("type", "").split(";")[0]
             if k in self.scanned or not e.get("file") or not re.search(r"html|css|javascript|json|manifest", kind):
@@ -325,7 +386,11 @@ class Recorder:
                     else:
                         maybe["."].add((base, u))
                 if route and urlsplit(base).netloc == self.host:
-                    routes.update(f"{urlsplit(self.origin).scheme}://{self.host}{m[1]}" for m in route.finditer(text) if ext(m[1]) not in EXT)
+                    routes.update(
+                        f"{urlsplit(self.origin).scheme}://{self.host}{m[1]}"
+                        for m in route.finditer(text)
+                        if ext(m[1]) not in EXT
+                    )
         return {u for u in sure if u and u not in self.tried}, maybe, routes
 
     def hosts(self):
@@ -341,7 +406,7 @@ class Recorder:
             self.pending.clear()
             self.tried |= sure
             got = sum(ok for _, ok in await self.many(sorted(sure)))
-            ends = {}  # end of a stored address -> the folder in front of it
+            ends: dict[str, str] = {}  # end of a stored address -> the folder in front of it
             for k in self.entries:
                 if " " not in k and k != "404":
                     seg = k.split("?")[0].split("/")
@@ -360,7 +425,11 @@ class Recorder:
                 groups[group] = (near, good)
                 for (name, tail), dirs in [] if good else sorted(near.items())[:4]:
                     own = sorted(dirs, key=len)[:1]
-                    for x in [site] if name.startswith("/") else dict.fromkeys([*own, *(urljoin(o, "../") for o in own), site]):
+                    for x in (
+                        [site]
+                        if name.startswith("/")
+                        else dict.fromkeys([*own, *(urljoin(o, "../") for o in own), site])
+                    ):
                         if (u := join(x, name)) and u not in self.tried:
                             trial[u] = (group, tail)
             self.tried.update(trial)
@@ -369,8 +438,16 @@ class Recorder:
                     got += 1
                     group, tail = trial[u]
                     groups[group] = (groups[group][0], u.split("?")[0].removesuffix(tail))
-            rest = {join(site if name.startswith("/") else good, name if name.startswith("/") else tail)
-                    for near, good in groups.values() if good for name, tail in near} - self.tried - {""}
+            rest = (
+                {
+                    join(site if name.startswith("/") else good, name if name.startswith("/") else tail)
+                    for near, good in groups.values()
+                    if good
+                    for name, tail in near
+                }
+                - self.tried
+                - {""}
+            )
             self.tried |= rest
             got += sum(ok for _, ok in await self.many(sorted(rest)))
             if not self.a.depth:  # nobody knows how many clicks away these are
@@ -385,10 +462,13 @@ class Recorder:
 
     async def retry(self):
         """Collect everything that failed for a passing reason and fetch it again from the start, more gently each time."""
+
         def failed():
             pages = {u: m for u, m in self.pages.items() if m.get("status", 0) in PASSING}
             known = {key(u) for u in pages}
-            files = set(self.lost) | {f"https://{k}" for k, e in self.entries.items() if " " not in k and e["status"] in PASSING}
+            files = set(self.lost) | {
+                f"https://{k}" for k, e in self.entries.items() if " " not in k and e["status"] in PASSING
+            }
             return pages, sorted(u for u in files if key(u) not in known and not TELEMETRY.search(urlsplit(u).netloc))
 
         workers, before = self.a.workers, None
@@ -398,7 +478,7 @@ class Recorder:
                 break
             before = len(pages), len(files)
             print(f"  try again {n + 1}: {len(pages)} pages and {len(files)} files that failed", flush=True)
-            await asyncio.sleep(self.a.pause * 3 ** n)
+            await asyncio.sleep(self.a.pause * 3**n)
             self.a.workers = max(1, self.a.workers // 2)
             for u, m in pages.items():
                 del self.pages[u]
@@ -409,8 +489,15 @@ class Recorder:
         self.a.workers = workers
         pages, files = failed()
         why = lambda u: self.lost.get(u) or f"status {self.entries[key(u)]['status']}"
-        (OUT / "failed.json").write_text(json.dumps({"pages": {u: m.get("error") or f"status {m['status']}" for u, m in pages.items()},
-                                                     "files": {u: why(u) for u in files}}, indent=1))
+        (OUT / "failed.json").write_text(
+            json.dumps(
+                {
+                    "pages": {u: m.get("error") or f"status {m['status']}" for u, m in pages.items()},
+                    "files": {u: why(u) for u in files},
+                },
+                indent=1,
+            )
+        )
 
     async def seeds(self):
         site = f"{urlsplit(self.origin).scheme}://{self.host}"
@@ -421,7 +508,7 @@ class Recorder:
             self.robots = RobotFileParser()
             self.robots.parse(text.splitlines())
             maps += re.findall(r"(?im)^sitemap:\s*(\S+)", text)
-        seen = set()
+        seen: set[str] = set()
         if self.a.depth or self.a.max_pages == 1:  # a sitemap does not say how many clicks away a page is
             maps = []
         while maps and len(seen) < 60:
@@ -438,7 +525,9 @@ class Recorder:
             self.add(x for x in locs if ".xml" not in x)
         if (OUT / "seeds.txt").exists():
             self.add((OUT / "seeds.txt").read_text().split())
-        await self.many([f"{site}/{x}" for x in ("favicon.ico", "robots.txt", "sitemap.xml", "manifest.webmanifest", "llms.txt")])
+        await self.many(
+            [f"{site}/{x}" for x in ("favicon.ico", "robots.txt", "sitemap.xml", "manifest.webmanifest", "llms.txt")]
+        )
         r = await self.ctx.request.get(f"{site}/no-such-page-{int(time.time())}")
         self.put("404", 404, r.headers.get("content-type", "text/html"), await r.body())
 
@@ -448,13 +537,22 @@ class Recorder:
             probe = await b.new_context()
             ua = (await (await probe.new_page()).evaluate("navigator.userAgent")).replace("Headless", "")
             await probe.close()
-            self.ctx = await b.new_context(viewport={"width": 1366, "height": 900}, service_workers="block", user_agent=ua, ignore_https_errors=False)
+            self.ctx = await b.new_context(
+                viewport={"width": 1366, "height": 900},
+                service_workers="block",
+                user_agent=ua,
+                ignore_https_errors=False,
+            )
             self.ctx.on("response", lambda r: self.track(r))
             if self.a.repair:
                 reports = [OUT / n for n in ("report.json", "test-report.json") if (OUT / n).exists()]
-                urls = sorted({m["url"] for r in reports for m in json.loads(r.read_text())["missing"] if m["method"] == "GET"})
+                urls = sorted(
+                    {m["url"] for r in reports for m in json.loads(r.read_text())["missing"] if m["method"] == "GET"}
+                )
                 res = await self.many(urls, keep_errors=True)
-                print(f"repair: {sum(ok for _, ok in res)} fetched, {sum(not ok for _, ok in res)} do not exist on the live site either")
+                print(
+                    f"repair: {sum(ok for _, ok in res)} fetched, {sum(not ok for _, ok in res)} do not exist on the live site either"
+                )
                 await self.discover()
             else:
                 # The address may move to another host, for example to www.
@@ -468,7 +566,9 @@ class Recorder:
                             sys.exit(f"Cannot open {self.a.url}: {str(e).splitlines()[0]}")
                         await asyncio.sleep(3 * (n + 1))
                 if res and res.status in (401, 403, 429, 503) and not self.pages:
-                    sys.exit(f"The site answered {res.status} to the browser. Stop and tell the user; do not try to get around it.")
+                    sys.exit(
+                        f"The site answered {res.status} to the browser. Stop and tell the user; do not try to get around it."
+                    )
                 if not self.pages:
                     self.origin, self.host = page.url.split("#")[0], urlsplit(page.url).netloc
                 await page.close()
@@ -493,14 +593,18 @@ class Recorder:
         failed = json.loads((OUT / "failed.json").read_text())
         dead = [u for u, m in self.pages.items() if m.get("status", 0) >= 400 and u not in failed["pages"]]
         size = sum(f.stat().st_size for f in (OUT / "files").rglob("*") if f.is_file())
-        print(f"recorded: {len(self.pages) - len(dead) - len(failed['pages'])} pages, {len(self.entries)} files, {size / 2**20:.0f} MB")
+        print(
+            f"recorded: {len(self.pages) - len(dead) - len(failed['pages'])} pages, {len(self.entries)} files, {size / 2**20:.0f} MB"
+        )
         print(f"dead on the live site: {len(dead)} {dead[:5]}")
         for what in ("pages", "files"):
             print(f"still failed after 3 more tries, {what}: {len(failed[what])} {list(failed[what].items())[:5]}")
         if self.blocked:
             print(f"robots.txt does not allow: {len(self.blocked)} {sorted(self.blocked)[:5]}")
         if self.waiting:
-            print(f"LIMITS: {len(self.waiting)} more known pages are outside depth {self.a.depth or 'unlimited'} or max pages {self.a.max_pages or 'unlimited'}")
+            print(
+                f"LIMITS: {len(self.waiting)} more known pages are outside depth {self.a.depth or 'unlimited'} or max pages {self.a.max_pages or 'unlimited'}"
+            )
         endless = [u for u, n in self.queries.items() if n > 40]
         if endless:
             print("only 40 addresses with a query kept for:", endless[:5])
@@ -514,16 +618,20 @@ class Recorder:
         """Links in stored pages, to continue a run that stopped."""
         for k, e in self.entries.items():
             if k.startswith(self.host) and e.get("type", "").startswith("text/html") and e.get("file"):
-                for m in re.finditer(r"<a\b[^>]*?\shref=[\"']([^\"']+)", (OUT / "files" / e["file"]).read_text("utf8", "replace")):
+                for m in re.finditer(
+                    r"<a\b[^>]*?\shref=[\"']([^\"']+)", (OUT / "files" / e["file"]).read_text("utf8", "replace")
+                ):
                     yield join("https://" + k, m[1])
 
 
 def ext(u):
+    """The file extension in an address, in small letters."""
     name = urlsplit(u).path.rsplit("/", 1)[-1]
     return name.rsplit(".", 1)[-1].lower() if "." in name else ""
 
 
 def join(base, u):
+    """A full web address without fragment, or an empty text when it is none."""
     try:
         u = urldefrag(urljoin(base, u.strip().replace("&amp;", "&")))[0]
         return u if u.startswith("http") and "${" not in u else ""
@@ -531,20 +639,25 @@ def join(base, u):
         return ""
 
 
-ap = argparse.ArgumentParser()
-ap.add_argument("url", nargs="?")
-ap.add_argument("--repair", action="store_true")
-ap.add_argument("--max-pages", type=int, default=0)  # 0: no limit
-ap.add_argument("--depth", type=int, default=0)  # clicks from the start, 0: no limit
-ap.add_argument("--pause", type=float, default=5)  # seconds before failed pages are tried again
-ap.add_argument("--only", action="store_true")
-ap.add_argument("--exclude", action="append", default=[])
-ap.add_argument("--prefix", default="/")
-ap.add_argument("--workers", type=int, default=4)
-args = ap.parse_args()
-if min(args.depth, args.max_pages) < 0 or args.workers < 1:
-    ap.error("--depth and --max-pages take 0 or more, --workers 1 or more")
-if args.only:
-    args.max_pages = 1
-rec = Recorder(args)
-asyncio.run(rec.run())
+def options(argv=None):
+    """Read the command line."""
+    ap = argparse.ArgumentParser()
+    ap.add_argument("url", nargs="?")
+    ap.add_argument("--repair", action="store_true")
+    ap.add_argument("--max-pages", type=int, default=0)  # 0: no limit
+    ap.add_argument("--depth", type=int, default=0)  # clicks from the start, 0: no limit
+    ap.add_argument("--pause", type=float, default=5)  # seconds before failed pages are tried again
+    ap.add_argument("--only", action="store_true")
+    ap.add_argument("--exclude", action="append", default=[])
+    ap.add_argument("--prefix", default="/")
+    ap.add_argument("--workers", type=int, default=4)
+    args = ap.parse_args(argv)
+    if min(args.depth, args.max_pages) < 0 or args.workers < 1:
+        ap.error("--depth and --max-pages take 0 or more, --workers 1 or more")
+    if args.only:
+        args.max_pages = 1
+    return args
+
+
+if __name__ == "__main__":
+    asyncio.run(Recorder(options()).run())
