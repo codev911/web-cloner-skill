@@ -18,7 +18,7 @@ with tempfile.TemporaryDirectory() as tmp:
         (out / "files" / str(i)).write_bytes(data)
         index[k] = {"status": 200, "type": ctype, "file": str(i)}
     index["shop.test/old"] = {"status": 301, "type": "text/html", "location": "https://shop.test/"}
-    index["shop.test/dir/"] = {"status": 308, "type": "text/html", "location": "https://shop.test/dir"}
+    index["shop.test/dir/"] = {"status": 301, "type": "text/html", "location": "https://shop.test/dir"}
     (out / "index.json").write_text(json.dumps({"origin": "https://shop.test/", "entries": index}))
     (out / "pages.json").write_text("{}")
 
