@@ -81,3 +81,17 @@ GitHub tests it on Linux, macOS and Windows, and publishes the release only when
 The key of the local Crawl4AI server is made on your computer and stays in `.api-key` in the folder of the skill. Do not commit that file.
 
 Copied content belongs to its owner. Use a copy locally, and do not publish it.
+
+## Credits
+
+This product includes software developed by UncleCode (https://x.com/unclecode) as part of the Crawl4AI project (https://github.com/unclecode/crawl4ai).
+
+The skill uses the official Crawl4AI container image, `docker.io/unclecode/crawl4ai`, unchanged: its server turns pages into Markdown, and the browser and [Playwright](https://playwright.dev) inside it record and check the pages. The image is downloaded from its publisher and is not part of this repository. Crawl4AI has its own [license](https://github.com/unclecode/crawl4ai/blob/main/LICENSE): Apache 2.0 with an attribution requirement.
+
+## Contributing
+
+Issues and pull requests are welcome. Please follow the [code of conduct](CODE_OF_CONDUCT.md).
+
+## License
+
+[MIT](LICENSE). It covers this skill, not the websites that you copy with it.

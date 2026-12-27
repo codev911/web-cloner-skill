@@ -27,6 +27,8 @@ Options:
   --workers N       pages at the same time (default 4); 1 is gentle for a small site
   --seeds FILE      extra addresses, one a line
 Environment: SCRAP_CONTAINER_ENGINE=podman|docker  SCRAP_IMAGE=...
+
+This product includes software developed by UncleCode (https://x.com/unclecode) as part of the Crawl4AI project (https://github.com/unclecode/crawl4ai).
 """
 import html, json, os, re, shlex, shutil, signal, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor

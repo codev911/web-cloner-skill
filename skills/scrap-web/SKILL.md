@@ -1,6 +1,7 @@
 ---
 name: scrap-web
 description: Use when the user wants a whole website scraped, cloned, mirrored or saved for offline use and it must work like the original, with its JavaScript, data, images, dark mode, search and redirects ("scrape this site", "fullscrap", "scrap web", "clone web 1:1", "download seluruh web", "offline copy"). Also use when an earlier copy is broken - blank pages, dead JavaScript, missing images or pages, or it only opens as file://.
+license: MIT
 ---
 
 # scrap-web
