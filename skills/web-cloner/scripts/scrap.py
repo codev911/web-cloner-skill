@@ -37,7 +37,7 @@ from urllib.parse import urljoin, urlsplit
 
 import adapters, server, sources
 
-VERSION = "0.2.0"  # the release workflow compares it with the tag
+VERSION = "0.2.1"  # the release workflow compares it with the tag
 KIT = Path(__file__).resolve().parent
 PYTHON = "python" if os.name == "nt" else "python3"
 IMAGE = os.environ.get("SCRAP_IMAGE", "docker.io/unclecode/crawl4ai:0.9.7")

@@ -22,7 +22,7 @@ npx skills add codev911/web-cloner-skill -g -a claude-code -a codex -a opencode
 This installs the newest state of `main`. For one fixed version, add its tag:
 
 ```bash
-npx skills add codev911/web-cloner-skill@v0.2.0 -g
+npx skills add codev911/web-cloner-skill@v0.2.1 -g
 ```
 
 Update it later with `npx skills update web-cloner`. An update can replace adapters that the skill learned on your computer: copy your own files from its `adapters/` folder first.
@@ -63,13 +63,13 @@ A recording cannot answer a search for words nobody typed. An adapter makes that
 
 ## Versions
 
-Tags follow [semantic versioning](https://semver.org). To release: change `VERSION` in `skills/web-cloner/scripts/scrap.py`, push it to `main`, then push the tag:
+Tags follow [semantic versioning](https://semver.org). To release: change `VERSION` in `skills/web-cloner/scripts/scrap.py` and `version` in `.claude-plugin/plugin.json`, push it to `main`, then push the tag:
 
 ```bash
-git tag v0.2.1 && git push origin v0.2.1
+git tag v0.2.2 && git push origin v0.2.2
 ```
 
-GitHub tests it on Linux, macOS and Windows, and publishes the release only when all pass and the tag fits `VERSION`.
+GitHub tests it on Linux, macOS and Windows, and publishes the release only when all pass and the tag fits both.
 
 Up to 0.1.0 the skill was called `scrap-web`. After installing `web-cloner`, remove the old one with `npx skills remove scrap-web`.
 

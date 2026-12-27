@@ -41,7 +41,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: The tag must be the version in the code
-        run: test "$TAG" = "v$(python3 skills/web-cloner/scripts/scrap.py --version)"
+        run: |
+          test "$TAG" = "v$(python3 skills/web-cloner/scripts/scrap.py --version)"
+          test "$TAG" = "v$(jq -r .version .claude-plugin/plugin.json)"
       - name: Publish, as a pre-release while the version is 0.x
         run: |
           case "$TAG" in v0.*) pre=--prerelease ;; *) pre= ;; esac
